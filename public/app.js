@@ -256,6 +256,11 @@ import { createNet } from './net.js';
     };
   }
 
+  $('#howLink').onclick = () => {
+    const box = openModal(`<div class="modal-head">친구와 하는 방법${closeBtn}</div><div class="modal-body how-modal">${$('.how-p2p').innerHTML}</div>`);
+    $('h3', box)?.remove();
+  };
+
   async function quickPlay() {
     const res = await emit('create', { profile: state.me, name: `${state.me?.name || ''}의 연습 게임`, maxPlayers: 4, practice: true });
     if (!res.ok) return;
@@ -358,6 +363,11 @@ import { createNet } from './net.js';
   }
 
   function renderLobby() {
+    if (!$('#heroFan').childElementCount) {
+      const fan = [[1, 'red'], [6, 'orange'], [16, 'blue', 'restart'], [9, 'green'], [16, 'black', 'end']];
+      $('#heroFan').innerHTML = fan.map(([n, c, k], i) =>
+        `<div style="transform:rotate(${(i - 2) * 10}deg) translateY(${Math.abs(i - 2) * 8}px)">${tileHTML(T(n, c, k), 'lg')}</div>`).join('');
+    }
     // 서버가 없어서 공개 방 목록은 없다. 내가 들어가 있는 방만 보여 준다.
     const list = state.lobby.rooms;
     const feed = $('#roomFeed');
@@ -542,6 +552,46 @@ import { createNet } from './net.js';
     return m ? m.avatar : '🙂';
   }
 
+  /* 휴대폰: 페이지 스크롤 없이 한 화면에 들어가도록 손패·테이블 타일 크기를 화면에 맞춘다 */
+  const phoneMQ = matchMedia('(max-width: 767px), (max-height: 500px) and (orientation: landscape)');
+  function fitGame(handCount) {
+    const handEl = $('#hand');
+    const rowsEl = $('#rows');
+    if (!phoneMQ.matches || $('#board').hidden) {
+      handEl.style.removeProperty('--hand-w');
+      handEl.style.height = '';
+      rowsEl.style.removeProperty('--row-w');
+      return;
+    }
+    const landscape = innerWidth > innerHeight;
+    // 손패와 테이블 5줄이 나눠 쓸 수 있는 높이 (나머지 요소는 크기가 고정)
+    const avail = rowsEl.clientHeight + handEl.offsetHeight;
+    const W = handEl.clientWidth;
+    const n = Math.max(1, handCount);
+    const maxHand = landscape ? 40 : 46;
+    const maxRow = landscape ? 40 : 44;
+    const gapX = 3;
+    const gapY = 4;
+    const lift = 10; // 선택한 타일이 위로 올라갈 자리
+    const rowTile = (rowsH) => Math.max(16, Math.min(maxRow, Math.floor(((rowsH - 4 * 4) / 5 - 8) / 1.04)));
+    // 손패를 1~4줄로 놓아 보고, 손패 타일과 테이블 타일이 둘 다 가장 크게 보이는 줄 수를 고른다
+    let best = null;
+    for (let r = 1; r <= 4; r++) {
+      const per = Math.ceil(n / r);
+      const w = Math.min(maxHand, Math.floor((W - gapX * (per - 1)) / per));
+      const h = Math.ceil(r * w * 1.04 + (r - 1) * gapY + lift);
+      const rw = rowTile(avail - h);
+      const score = Math.min(w, rw * 1.2); // 손패가 조금 더 커도 좋다
+      if (!best || score > best.score || (score === best.score && w > best.w)) best = { w, h, rw, score };
+    }
+    handEl.style.setProperty('--hand-w', `${best.w}px`);
+    handEl.style.height = `${best.h}px`;
+    rowsEl.style.setProperty('--row-w', `${rowTile(rowsEl.clientHeight)}px`);
+  }
+  addEventListener('resize', () => {
+    if (state.room?.game && !$('#board').hidden) fitGame((state.room.game.hand || []).length);
+  });
+
   function renderBoard() {
     const r = state.room;
     const g = r.game;
@@ -603,6 +653,9 @@ import { createNet } from './net.js';
     $$('#rows .row').forEach((el) => (el.onclick = () => playOnRow(el.dataset.row)));
     // 좁은 화면에서 줄이 넘치면 가장 최근(오른쪽 끝) 타일이 보이도록 스크롤
     $$('#rows .row-tiles').forEach((el) => { el.scrollLeft = el.scrollWidth; });
+    fitGame((g.hand || []).length);
+    // 화면이 막 바뀐 직후에는 크기가 아직 확정되지 않았을 수 있어 다음 프레임에 한 번 더 맞춘다
+    requestAnimationFrame(() => { if (state.room?.game) fitGame((state.room.game.hand || []).length); });
     if (state.pendingAnim) {
       runAnim(state.pendingAnim);
       state.pendingAnim = null;
@@ -619,8 +672,8 @@ import { createNet } from './net.js';
     } else if (myTurn) {
       banner.className = 'turn-banner mine';
       banner.textContent = g.bonus
-        ? (canMove ? '✨ 숫자 타일을 한 번 더 놓을 수 있어요!' : '더 놓을 숫자 타일이 없어요 — 차례를 넘기세요')
-        : (canMove ? '내 차례! 같은 색 줄 끝보다 큰 숫자를 놓으세요' : '낼 수 있는 타일이 없어요 — 패스하세요');
+        ? (canMove ? '✨ 숫자 타일을 한 번 더!' : '더 놓을 숫자 타일이 없어요 — 넘기세요')
+        : (canMove ? '내 차례! 줄 끝보다 큰 숫자를 놓으세요' : '낼 수 있는 타일이 없어요 — 패스하세요');
     } else {
       banner.className = 'turn-banner';
       banner.textContent = `${cur.name}님의 차례${g.bonus ? ' (한 번 더)' : ''}${cur.isBot ? ' 🤖 생각 중…' : '…'}`;
