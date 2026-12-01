@@ -566,3 +566,142 @@ body.in-game .toasts { bottom: 24px; }
 .how-p2p ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.7; }
 .how-p2p p { margin: 0; font-size: 13px; }
 .empty-actions { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+
+/* ---------- 로비: 휴대폰 첫 화면 요소 (데스크톱에서는 숨김) ---------- */
+.hero-mobile, .how-link { display: none; }
+.how-modal ol { padding-left: 20px; line-height: 1.7; margin: 0 0 10px; }
+.how-modal p { margin: 0; font-size: 13px; }
+
+/* ================================================================
+   휴대폰: 모바일 게임처럼 페이지 스크롤 없이 한 화면에
+   (세로 767px 이하, 또는 높이 500px 이하의 가로 화면)
+   ================================================================ */
+@media (max-width: 767px), (max-height: 500px) and (orientation: landscape) {
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .tile, .btn, .seat-card, .member { -webkit-user-select: none; user-select: none; }
+  main { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  main > .view { flex: 1; min-height: 0; }
+
+  /* --- 로비: 게임 첫 화면처럼 (타일 + 큰 버튼) --- */
+  .view-lobby { padding: 12px 0; overflow: hidden; }
+  .feed { display: flex; flex-direction: column; height: 100%; }
+  .hero-mobile {
+    display: flex; flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    order: 0; overflow: hidden;
+  }
+  .hero-mobile .fan { display: flex; }
+  .hero-mobile .fan .tile { --w: clamp(44px, 15vw, 64px); margin: 0 -5px; }
+  .hero-mobile p { margin: 0; color: var(--muted); font-weight: 600; }
+  .feed-head, .how-p2p, .empty-feed { display: none; }
+  .room-feed { order: 1; margin: 0 16px 12px; }
+  .room-feed .post { border-radius: var(--radius); border: 1px solid var(--border); }
+  .room-feed .post-visual, .room-feed .post-body { display: none; }
+  .room-feed .post-actions { padding: 0 14px 12px; }
+  .quick-row { order: 2; display: flex; flex-direction: column; gap: 10px; margin: 0 16px; }
+  .quick-row .btn { padding: 14px 12px; font-size: 16px; border-radius: 12px; }
+  .how-link { order: 3; display: block; align-self: center; margin-top: 12px; padding: 6px; }
+
+  /* --- 대기실 --- */
+  .view-room { height: 100%; min-height: 0; padding: 8px; gap: 8px; overflow: hidden; }
+  .room-main { min-height: 0; gap: 8px; }
+  .waiting { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 14px; overflow: hidden; }
+  .waiting-hero h3 { margin: 10px 0 2px; font-size: 17px; }
+  .waiting-hero p { font-size: 13px; margin: 0; }
+  .tile-deco .tile { --w: 32px; }
+  .member-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+  .member { padding: 10px 6px; gap: 4px; }
+  .member .avatar { --size: 42px; }
+  .member.empty { min-height: 0; }
+  .host-controls { gap: 8px; }
+  .host-controls .btn { padding: 10px 14px; }
+  #waitHint { margin: 8px 0 0; }
+
+  /* --- 게임판: 한 화면 고정 --- */
+  body.in-game .view-room { height: 100vh; height: 100dvh; min-height: 0; padding: 6px; }
+  body.in-game .room-main { gap: 6px; }
+  body.in-game .room-header { padding: 2px 6px; }
+  body.in-game .room-title strong { font-size: 14px; }
+  .board { flex: 1; min-height: 0; gap: 6px; }
+  .table { flex: none; min-height: 0; }
+  .table-top { padding: 4px 8px; gap: 4px; }
+  .table-top .chip { padding: 2px 8px; font-size: 11px; }
+  .table-felt { overflow: hidden; padding: 6px; gap: 4px; justify-content: flex-start; }
+  .rows { flex: 1; min-height: 0; gap: 4px; }
+  .row { flex: 1 1 0; min-height: 0; padding: 2px 6px; gap: 6px; }
+  .row-tiles { padding: 2px 2px 3px; gap: 3px; align-items: center; }
+  .turn-banner { font-size: 13px; min-height: 18px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .turn-banner.mine { font-size: 14px; }
+  .hand-area { padding: 6px 8px 8px; }
+  .hand-head { margin-bottom: 2px; gap: 8px; }
+  .hand-me, .hand-me > div { min-width: 0; }
+  .hand-me strong, .hand-me .muted, .hand-head .selection-info { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hand-head .selection-info { min-width: 0; flex: 1; }
+  .hand-me .avatar { --size: 26px; }
+  .hand-me strong { font-size: 13px; }
+  .hand-me .muted { font-size: 11px; }
+  .hand-head .selection-info { font-size: 12px; }
+  .hand { padding: 10px 0 0; gap: 4px 3px; min-height: 0; overflow: hidden; align-content: flex-start; }
+  .hand .tile { --w: var(--hand-w, 38px); }
+  .hand .tile:hover { transform: none; }
+  .hand .tile.sel { transform: translateY(-8px); }
+  .hand-actions { flex-wrap: nowrap; margin-top: 6px; }
+  .hand-actions .btn { flex: 1; padding: 10px 6px; }
+  .board.my-turn > .hand-area::before { top: -10px; font-size: 11px; padding: 2px 10px; }
+  .seat-card .turn-tag { top: -9px; font-size: 10px; padding: 1px 7px; }
+  .seat-card.turn { transform: none; }
+}
+
+/* 세로 휴대폰: 다른 플레이어는 위쪽 한 줄에, 테이블은 화면 폭 전체 */
+@media (max-width: 767px) and (orientation: portrait) {
+  body.in-game .board, body.in-game .board.no-sides, body.in-game .board.no-north {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "west north east" "table table table" "hand hand hand";
+    gap: 6px; row-gap: 8px;
+  }
+  body.in-game .seat-north, body.in-game .seat-west, body.in-game .seat-east { justify-self: stretch; align-self: stretch; }
+  body.in-game .seat-card, body.in-game .seat-north .seat-card {
+    flex-direction: row; text-align: left; padding: 5px 6px; gap: 6px; border-radius: 12px; height: 100%;
+  }
+  body.in-game .seat-card .avatar, body.in-game .seat-north .seat-card .avatar { --size: 28px; }
+  body.in-game .seat-card .meta strong { font-size: 12px; max-width: none; }
+  body.in-game .seat-card .meta span { font-size: 10px; }
+  body.in-game .seat-west .seat-card .tag-text, body.in-game .seat-east .seat-card .tag-text { display: inline; }
+}
+
+/* 가로 휴대폰: 다른 플레이어는 왼쪽 세로 줄에, 손패 옆에 버튼 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .sidebar { display: none; }
+  main { margin-left: 0; padding: 0; }
+  .topbar, .tabbar { display: none !important; }
+  .hero-mobile { display: none; }
+  .quick-row { flex-direction: row; margin-top: auto; margin-bottom: auto; }
+  .room-feed { margin-top: 12px; }
+  .waiting-hero p, .tile-deco { display: none; }
+  .member-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px 0; }
+  .member .avatar { --size: 34px; }
+  body.in-game .board, body.in-game .board.no-sides, body.in-game .board.no-north {
+    grid-template-columns: minmax(96px, 150px) minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr)) auto;
+    grid-template-areas: "west table" "north table" "east table" "hand hand";
+    gap: 6px;
+  }
+  body.in-game .seat-north, body.in-game .seat-west, body.in-game .seat-east { justify-self: stretch; align-self: center; }
+  body.in-game .seat-card, body.in-game .seat-north .seat-card { flex-direction: row; text-align: left; padding: 4px 6px; gap: 6px; border-radius: 12px; }
+  body.in-game .seat-card .avatar, body.in-game .seat-north .seat-card .avatar { --size: 28px; }
+  body.in-game .seat-card .meta strong { font-size: 12px; max-width: none; }
+  body.in-game .seat-backs { display: none; }
+  body.in-game .table { grid-row: 1 / 4; }
+  body.in-game .room-header { padding: 0 6px; }
+  body.in-game .room-title .muted { display: none; }
+  .table-top { padding: 3px 8px; }
+  /* 손패 오른쪽에 안내 + 버튼 세로로 */
+  .hand-area { display: grid; grid-template-columns: minmax(0, 1fr) 250px; grid-template-areas: "hand info" "hand actions"; column-gap: 10px; align-items: end; padding: 4px 8px 6px; }
+  .hand-head { display: contents; }
+  .hand-me { display: none; }
+  .hand-head .selection-info { grid-area: info; text-align: center; font-size: 11px; align-self: end; margin-bottom: 4px; }
+  .hand { grid-area: hand; padding-top: 10px; }
+  .hand-actions { grid-area: actions; margin: 0; gap: 4px; }
+  .hand-actions .btn { padding: 8px 6px; font-size: 13px; }
+}
