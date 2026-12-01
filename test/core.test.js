@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCore, UserError, STALL_MS } from '../supabase/functions/_shared/core.js';
-import { createMemoryDb } from './memory-db.js';
-import { legalMoves } from '../supabase/functions/_shared/game.js';
+import { createCore, UserError, STALL_MS } from '../public/core.js';
+import { createMemoryDb } from '../public/memory-db.js';
+import { legalMoves } from '../public/game.js';
 
 const A = { name: '앨리스', avatar: '🦊' };
 const B = { name: '밥', avatar: '🐼' };

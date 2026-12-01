@@ -1,15 +1,13 @@
 {
   "name": "boardgame-sixteen",
-  "version": "2.0.0",
-  "description": "보드게임 식스틴(Sixteen) 온라인 멀티플레이 — Supabase 기반",
+  "version": "3.0.0",
+  "description": "보드게임 식스틴(Sixteen) 온라인 멀티플레이 — 서버 없는 P2P(WebRTC)",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "node scripts/serve.mjs",
-    "sync": "node scripts/sync-engine.mjs",
     "tiles": "node scripts/generate-tiles.mjs",
-    "test": "node --test test/*.test.js",
-    "test:e2e": "node --test --test-force-exit test/e2e-supabase.mjs"
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=20"
@@ -17,7 +15,6 @@
   "license": "MIT",
   "devDependencies": {
     "@fontsource/baloo-2": "^5.3.0",
-    "@supabase/supabase-js": "^2.117.2",
     "opentype.js": "^2.0.0"
   }
 }
