@@ -1,7 +1,6 @@
 /**
  * 식스틴(Sixteen) 게임 엔진 — 네트워크와 무관한 순수 로직.
- * 브라우저(public/game.js)와 Supabase Edge Function이 같은 코드를 사용한다.
- * public/game.js는 `npm run sync` 로 이 파일을 복사한 것이다.
+ * 방장 브라우저(host.js → core.js)와 모든 참가자의 화면(app.js)이 같은 코드를 사용한다.
  *
  * 공식 룰북(매직빈게임즈) 기준
  *

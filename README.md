@@ -1,130 +1,81 @@
 # Sixteen · 온라인 식스틴
 
 보드게임 **식스틴(Sixteen)** 을 친구들과 실시간으로 즐길 수 있는 온라인 멀티플레이 웹사이트입니다.
-UI는 **Instagram** 디자인 언어(좌측 내비게이션, 스토리 링, 피드 카드, DM 스타일 채팅, 라이트/다크 모드)를 참고했습니다.
+UI는 **Instagram** 디자인 언어(좌측 내비게이션, 피드 카드, DM 스타일 채팅, 라이트/다크 모드)를 참고했습니다.
 
-직접 운영하는 서버 없이 **Supabase**(데이터베이스 + Realtime + Edge Function)와 정적 호스팅(GitHub Pages 등)만으로 동작합니다.
+**서버도 데이터베이스도 없습니다.** 정적 파일(GitHub Pages)만 올려 두면, 브라우저끼리 WebRTC로 직접(P2P) 연결해서 플레이합니다.
 
 ## 주요 기능
 
-- 🔴 **실시간 멀티플레이** — Supabase Realtime, 2~4인
-- 🏠 **로비 피드** — 열린 방이 인스타그램 게시물처럼 표시, 접속자는 스토리 링으로 표시(Presence)
-- 🔗 **초대 코드 / 초대 링크** — `?room=CODE` 링크로 바로 입장
-- 🤖 **AI 봇** — 빈 자리를 봇으로 채우거나 "봇과 바로 한 판"으로 즉시 연습
+- 🔴 **실시간 P2P 멀티플레이** — WebRTC(PeerJS), 2~4인
+- 🔗 **초대 코드 / 초대 링크** — 방을 만들고 코드나 `?room=CODE` 링크를 보내면 친구가 바로 입장
+- 🤖 **AI 봇** — 빈 자리를 봇으로 채우거나 "봇과 바로 한 판"으로 연습 (연습 게임은 인터넷 없이도 동작)
 - 💬 **DM 스타일 채팅** + 게임 기록 + 점수표
-- 🔄 **재접속 지원** — 새로고침해도 자리 유지, 게임 중 나가면 봇이 대신 플레이하고 다시 들어오면 자리를 되찾음
+- 🔄 **새로고침·재접속 지원** — 방장이 새로고침해도 게임이 복원되고 참가자는 자동으로 다시 연결됨. 참가자가 새로고침해도 자리 유지
 - ⏱️ **응답 없는 플레이어 대체** — 차례인 사람이 60초 이상 응답이 없으면 다른 사람이 봇으로 대체 가능
-- 🙈 **가림막(치팅 방지)** — 각자 자기 손패만 읽을 수 있고(RLS), 모든 수는 Edge Function에서 검증
-- 🎲 **게임 중 전체 화면** — 사이드바를 숨기고, 가운데 테이블 둘레(서·북·동)에 다른 플레이어를 배치 (나는 남쪽)
+- 🙈 **가림막** — 방장 브라우저가 각 참가자에게 그 사람의 손패만 보냄
+- 🎲 **게임 중 전체 화면** — 가운데 테이블 둘레(서·북·동)에 다른 플레이어를 배치 (나는 남쪽)
 - 📱 반응형(데스크톱 / 태블릿 / 모바일 하단 탭바), 다크 모드, 키보드 단축키(Enter 내려놓기, P 패스, Esc 선택 해제)
 
 ## 구조
 
 ```
-브라우저 (public/, 정적 파일)
-  ├─ 읽기:  Supabase DB 직접 조회 + Realtime 구독 (rooms, games, 내 hands, messages)
-  ├─ 접속자: Realtime Presence
-  └─ 쓰기:  Edge Function `sixteen` 호출 (방 만들기, 타일 내기, 채팅 …)
-                 │
-Supabase         ▼
-  ├─ Edge Function (supabase/functions/sixteen) — 규칙 검증, 봇 진행
-  ├─ Postgres (supabase/migrations) — 테이블, RLS, 원자적 저장 함수
-  └─ Auth — 익명 로그인 (가입 없이 닉네임만으로 플레이)
+방장 브라우저 (방을 만든 사람)
+  ├─ host.js     게임 서버 역할: core.js(방·규칙·봇)를 메모리 위에서 실행
+  ├─ 새로고침 대비로 상태를 localStorage 에 저장
+  └─ 참가자마다 "공개 상태 + 그 사람의 손패"만 전송
+        ▲ │  WebRTC 데이터 채널 (게임 데이터는 브라우저끼리 직접)
+        │ ▼
+참가자 브라우저 ── 요청(타일 내기, 채팅 …) 을 방장에게 보내고 상태를 받아 화면에 그림
+
+PeerJS 공개 서버 ── 처음 서로를 찾을 때(시그널링)만 사용. 게임 데이터는 거치지 않음
 ```
-
-| 테이블 | 내용 | 누가 읽나 |
-| --- | --- | --- |
-| `rooms` | 방 정보, 멤버 목록 | 모두 |
-| `games` | 공개 게임 상태 (테이블 위 타일, 남은 타일 수, 점수, 기록) | 모두 |
-| `hands` | 플레이어별 손패 | **본인만** |
-| `game_secrets` | 전체 게임 상태 (모든 손패, 뽑기 더미) | 아무도 (Edge Function만) |
-| `messages` | 채팅/시스템 메시지 | 모두 |
-
-브라우저는 테이블에 직접 쓸 수 없고, 모든 변경은 Edge Function이 버전 확인(낙관적 동시성 제어)과 함께 저장합니다.
 
 ```
 public/                    정적 웹사이트 (HTML/CSS/JS, 빌드 불필요)
-  config.js                ← Supabase URL / anon key 입력
+  config.js                P2P 설정 (비워 두면 PeerJS 공개 서버 사용), 봇 속도
   app.js                   화면 로직
-  net.js                   Supabase 연결 (인증, Realtime, Presence, Edge Function 호출)
-  game.js                  게임 엔진 (supabase/functions/_shared/game.js 복사본)
-supabase/
-  migrations/              DB 스키마 + RLS + Realtime 설정
-  functions/sixteen/       Edge Function 진입점 (Deno)
-  functions/_shared/       게임 엔진(game.js), 액션 처리(core.js)
-test/                      엔진·액션 단위 테스트, Supabase E2E 테스트
+  net.js                   P2P 연결 (방장/참가자, 재연결)
+  host.js                  방장 브라우저에서 도는 게임 서버
+  core.js                  방·게임 액션 처리 (참가, 시작, 타일 내기, 봇 …)
+  memory-db.js             방장이 상태를 보관하는 메모리 저장소
+  game.js                  게임 엔진 (규칙)
+  tiles/                   타일 이미지(SVG)
+test/                      엔진·액션·방장 서버 단위 테스트
 .github/workflows/         CI(테스트), GitHub Pages 배포
 ```
 
-## 설정 및 배포
+### 알아 둘 점
+- **방장은 게임이 끝날 때까지 창을 닫으면 안 됩니다.** 방장 브라우저가 서버라서, 방장이 나가면 방이 닫힙니다.
+  (새로고침은 괜찮습니다. 6시간 안에 다시 열면 게임이 복원되고 참가자들이 자동으로 다시 연결됩니다.)
+- 공개 방 목록과 접속자 표시는 없습니다. 친구에게 초대 코드나 링크를 보내서 함께 하세요.
+- 방장 브라우저 탭이 백그라운드에 있으면 브라우저가 타이머를 늦춰서 봇이 조금 느려질 수 있습니다.
+- 대부분의 가정·모바일 네트워크에서는 바로 연결됩니다. 회사·학교처럼 직접 연결을 막는 네트워크에서는 연결이 안 될 수 있고,
+  이때는 `public/config.js`에 TURN 서버를 추가하면 됩니다.
+- 방장 브라우저는 모든 손패를 메모리에 갖고 있으므로, 방장이 개발자 도구로 들여다보는 것까지 막을 수는 없습니다. 친구끼리 즐기는 용도에 맞는 방식입니다.
 
-### 1. Supabase 프로젝트 만들기
-[supabase.com](https://supabase.com)에서 새 프로젝트를 만듭니다. (무료 플랜 가능)
+## 배포 (GitHub Pages)
 
-### 2. 익명 로그인 켜기
-대시보드 → **Authentication → Sign In / Providers** → **Allow anonymous sign-ins** 를 켭니다.
-
-### 3. 데이터베이스와 Edge Function 배포
-Node.js가 설치된 컴퓨터에서:
-
-```bash
-npx supabase login
-npx supabase link --project-ref <프로젝트 REF>   # 대시보드 URL의 영문/숫자 ID
-npx supabase db push                             # 테이블·RLS·Realtime 설정
-npx supabase functions deploy sixteen --use-api  # 게임 서버 로직
-```
-
-> CLI 대신 대시보드 **SQL Editor**에 `supabase/migrations/20260928000000_sixteen.sql` 내용을 붙여넣어 실행해도 됩니다.
-> (Edge Function은 CLI로 배포해야 합니다.)
-
-### 4. 웹사이트에 연결 정보 입력
-대시보드 → **Project Settings → API** 에서 **Project URL** 과 **anon (public) key** 를 복사해 `public/config.js` 에 넣습니다.
-
-```js
-window.SIXTEEN_CONFIG = {
-  supabaseUrl: 'https://xxxxxxxx.supabase.co',
-  supabaseAnonKey: 'eyJhbGciOi...',
-};
-```
-
-anon key는 공개되어도 되는 키입니다. **service_role key는 절대 넣지 마세요.**
-
-### 5. 웹사이트 호스팅 (GitHub Pages)
-1. 위 변경을 `main` 브랜치에 커밋/푸시합니다.
+1. 변경 사항을 `main` 브랜치에 커밋/푸시합니다.
 2. 저장소 **Settings → Pages → Build and deployment → Source** 를 **GitHub Actions** 로 선택합니다.
 3. `Deploy to GitHub Pages` 워크플로가 `public/` 폴더를 배포합니다 → `https://<사용자명>.github.io/<저장소명>/`
 
-`public/` 폴더는 순수 정적 파일이라 Netlify, Vercel, Cloudflare Pages 등 어디에 올려도 됩니다.
-
-### 참고
-- Supabase 무료 프로젝트는 일정 기간 사용이 없으면 일시 중지될 수 있습니다(대시보드에서 다시 켤 수 있음).
-- 익명 로그인은 IP당 시간당 횟수 제한이 있습니다(**Authentication → Rate Limits**에서 조정).
-- 봇이 수를 두는 간격은 Edge Function 환경 변수 `BOT_DELAY_MS`(기본 900ms)로 바꿀 수 있습니다.
-- 3시간 이상 활동이 없는 방은 새 방이 만들어질 때 자동으로 정리됩니다.
+`public/` 폴더는 순수 정적 파일이라 Netlify, Vercel, Cloudflare Pages 등 어디에 올려도 됩니다. 다른 설정은 필요 없습니다.
 
 ## 로컬 개발
 
-Docker가 필요합니다.
-
 ```bash
 npm install
-npx supabase start          # 로컬 Supabase (DB, Auth, Realtime, Edge Functions)
 npm run dev                 # http://localhost:5173
 ```
 
-`npx supabase start` 가 출력하는 `API_URL` 과 `ANON_KEY` 를 `public/config.js` 에 넣으면 됩니다.
+같은 컴퓨터에서 브라우저 창 두 개(하나는 시크릿 창)를 열면 방장과 참가자를 함께 테스트할 수 있습니다.
 
 ## 테스트
 
 ```bash
-npm test                    # 게임 엔진 + 액션 처리 단위 테스트 (Supabase 불필요)
-
-# 실제 Supabase(로컬 또는 원격)에 대한 E2E: 전체 게임 진행, Realtime, 보안 정책(RLS) 검증
-SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=<anon key> npm run test:e2e
+npm test                    # 게임 엔진 + 액션 처리 + 방장 서버 단위 테스트
 ```
-
-게임 엔진 원본은 `supabase/functions/_shared/game.js` 입니다. 수정한 뒤 `npm run sync` 로 `public/game.js` 에 복사하세요.
-(두 파일이 다르면 `npm test` 가 실패합니다.)
 
 ## 타일 이미지 수정하기
 
@@ -163,4 +114,4 @@ SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=<anon key> npm run test:e2
 | 점수 | 남은 타일 숫자의 합이 가장 적은 사람이 승리. 남은 기능 타일은 **각각 20점** |
 
 > 3인 게임에서 상자에 남는 1개가 숫자 1 타일이면 그 색은 시작되지 않아 놓을 수 없습니다(룰북대로).
-> 규칙은 모두 `supabase/functions/_shared/game.js`에 있습니다 (수정 후 `npm run sync` 와 `npx supabase functions deploy sixteen --use-api`).
+> 규칙은 모두 `public/game.js`에 있습니다. 고친 뒤 `main`에 올리면 바로 반영됩니다.

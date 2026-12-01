@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   tilePenalty, createDeck, validatePlay, legalMoves, hasLegalMove, rowTop, sortHand, SixteenGame, botMove, HAND_SIZE, COLORS,
-} from '../supabase/functions/_shared/game.js';
+} from '../public/game.js';
 
 let nextId = 1000;
 const N = (c, n) => ({ id: nextId++, c, n, k: 'num' });
@@ -234,12 +234,6 @@ test('손패 정렬: 색깔별 오름차순, 가위·쓰레기통은 맨 뒤', (
   assert.deepEqual(sorted.map((t) => `${t.c}:${t.k}:${t.n}`), [
     'red:num:2', 'red:num:9', 'red:restart:16', 'red:end:16', 'blue:num:3', 'null:scissors:0', 'null:trash:0',
   ]);
-});
-
-test('public/game.js 는 엔진 원본과 동일하다 (npm run sync)', async () => {
-  const src = await readFile(new URL('../supabase/functions/_shared/game.js', import.meta.url), 'utf8');
-  const pub = await readFile(new URL('../public/game.js', import.meta.url), 'utf8');
-  assert.equal(pub, src, 'npm run sync 를 실행하세요');
 });
 
 test('모든 타일에 이미지 파일이 있다 (public/tiles)', async () => {

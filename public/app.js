@@ -1,5 +1,5 @@
 import * as Sixteen from './game.js';
-import { createNet, checkServer } from './net.js';
+import { createNet } from './net.js';
 
 {
 
@@ -80,23 +80,18 @@ import { createNet, checkServer } from './net.js';
   const STALL_MS = 60_000;
   const closeBtn = '<button class="icon-btn" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
 
-  /* ---------------- Supabase 연결 ---------------- */
+  /* ---------------- P2P 연결 ---------------- */
   const config = window.SIXTEEN_CONFIG || {};
-  const configured = !!(config.supabaseUrl && config.supabaseAnonKey && !/YOUR_/.test(config.supabaseUrl + config.supabaseAnonKey));
   let net = null;
 
   async function emit(action, payload = {}) {
-    if (!net) {
-      showSetup();
-      return { ok: false };
-    }
+    if (!net) return { ok: false };
     let res;
     try {
       res = await net.call(action, payload);
     } catch (e) {
       res = { ok: false, error: e.message };
     }
-    if (!res.ok && res.unreachable && await watchServer()) return res;
     if (!res.ok) toast(res.error || '요청에 실패했습니다.', true);
     return res;
   }
@@ -110,43 +105,12 @@ import { createNet, checkServer } from './net.js';
     if (state.view === 'game') go('home');
   }
 
-  /* ---------------- 서버 상태 (Supabase 일시정지 안내) ---------------- */
-  let serverTimer = null;
-  /** 서버가 응답하지 않으면 화면 전체에 안내를 띄우고 true 를 돌려준다. 다시 살아나면 페이지를 새로 연다. */
-  async function watchServer() {
-    const status = await checkServer(config);
-    const el = $('#serverDown');
-    if (status === 'ok') {
-      if (!el.hidden) location.reload();
-      return false;
-    }
-    $('#serverDownTitle').textContent = status === 'offline' ? '인터넷 연결이 끊겼어요' : '게임 서버가 잠들어 있어요';
-    $('#serverDownMsg').hidden = status === 'offline';
-    $('#serverOfflineMsg').hidden = status !== 'offline';
-    $('#serverDownTime').textContent = new Date().toLocaleTimeString('ko-KR');
-    el.hidden = false;
-    document.body.classList.add('server-is-down');
-    clearTimeout(serverTimer);
-    serverTimer = setTimeout(watchServer, 30000);
-    return true;
-  }
-  $('#serverRetry').onclick = async () => {
-    const b = $('#serverRetry');
-    b.disabled = true;
-    b.textContent = '확인 중…';
-    await watchServer();
-    b.disabled = false;
-    b.textContent = '다시 확인';
-  };
-  window.addEventListener('online', () => { if (!$('#serverDown').hidden) watchServer(); });
-
   async function boot() {
-    if (!configured) return showSetup();
-    if (await watchServer()) return;
     net = createNet(config, {
       onLobby: (data) => { state.lobby = data; renderLobby(); },
       onRoom: (room) => onRoom(room),
       onKicked,
+      onNotice: (msg, bad) => toast(msg, bad),
     });
     const name = store.get('sixteen.name');
     if (name) await hello(name, store.get('sixteen.avatar'));
@@ -165,7 +129,6 @@ import { createNet, checkServer } from './net.js';
       if (!net.userId) await net.start(state.me);
       else await net.setProfile(state.me);
     } catch (e) {
-      if (await watchServer()) return false;
       toast(e.message, true);
       return false;
     }
@@ -182,18 +145,6 @@ import { createNet, checkServer } from './net.js';
       } else if (state.view === 'game') go('home');
     }
     return true;
-  }
-
-  function showSetup() {
-    openModal(`
-      <div class="modal-body login">
-        <span class="brand-text">Sixteen</span>
-        <p>Supabase 연결 설정이 필요합니다</p>
-        <div class="rules" style="text-align:left">
-          <p><code>public/config.js</code> 파일에 Supabase 프로젝트의 <b>Project URL</b>과 <b>anon(public) key</b>를 입력하세요.</p>
-          <p class="note">Supabase 대시보드 → Project Settings → API 에서 확인할 수 있습니다. 자세한 설정 방법은 README를 참고하세요.</p>
-        </div>
-      </div>`, { dismissable: false });
   }
 
   /* ---------------- 로그인 / 프로필 ---------------- */
@@ -295,18 +246,18 @@ import { createNet, checkServer } from './net.js';
       </div>`);
     $('#joinForm', box).onsubmit = async (e) => {
       e.preventDefault();
+      const btn = $('button[type=submit]', box);
+      btn.disabled = true;
+      btn.textContent = '연결 중…';
       const res = await emit('join', { code: $('#joinCode', box).value, profile: state.me });
+      btn.disabled = false;
+      btn.textContent = '참가';
       if (res.ok) { closeModal(); go('game'); }
     };
   }
 
-  async function joinRoom(code) {
-    const res = await emit('join', { code, profile: state.me });
-    if (res.ok) go('game');
-  }
-
   async function quickPlay() {
-    const res = await emit('create', { profile: state.me, name: `${state.me?.name || ''}의 연습 게임`, maxPlayers: 4 });
+    const res = await emit('create', { profile: state.me, name: `${state.me?.name || ''}의 연습 게임`, maxPlayers: 4, practice: true });
     if (!res.ok) return;
     await emit('addBot');
     await emit('addBot');
@@ -397,11 +348,6 @@ import { createNet, checkServer } from './net.js';
   }
   $$('[data-nav]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); go(b.dataset.nav); }));
   $$('[data-quick]').forEach((b) => (b.onclick = quickPlay));
-  $$('.seg').forEach((b) => (b.onclick = () => {
-    state.filter = b.dataset.filter;
-    $$('.seg').forEach((x) => x.classList.toggle('active', x === b));
-    renderLobby();
-  }));
 
   /* ---------------- 로비 렌더링 ---------------- */
   function timeAgo(t) {
@@ -412,34 +358,22 @@ import { createNet, checkServer } from './net.js';
   }
 
   function renderLobby() {
-    const { rooms, online } = state.lobby;
-    const me = state.me?.name;
-    const stories = [
-      state.me ? { name: '내 프로필', avatar: state.me.avatar, self: true } : null,
-      ...online.filter((u) => u.name !== me),
-    ].filter(Boolean);
-    $('#stories').innerHTML = stories.length > 1 || state.me
-      ? stories.map((u) => `
-        <button class="story" ${u.self ? 'data-nav-profile' : ''} title="${esc(u.name)}">
-          <span class="avatar ring ${u.inRoom ? 'seen' : ''}">${esc(u.avatar)}</span>
-          <span class="name">${esc(u.name)}</span>
-        </button>`).join('') +
-        (stories.length <= 1 ? '<div class="story-empty">아직 다른 접속자가 없어요. 친구를 초대해 보세요!</div>' : '')
-      : '';
-    const pf = $('[data-nav-profile]');
-    if (pf) pf.onclick = showProfile;
-
-    const list = rooms.filter((r) => state.filter === 'all' || r.status === state.filter);
+    // 서버가 없어서 공개 방 목록은 없다. 내가 들어가 있는 방만 보여 준다.
+    const list = state.lobby.rooms;
     const feed = $('#roomFeed');
     if (!list.length) {
       feed.innerHTML = `
         <div class="card empty-feed">
           <div class="big">🎲</div>
-          <h3>${state.filter === 'all' ? '열린 방이 없습니다' : '해당하는 방이 없습니다'}</h3>
-          <p class="muted">새 방을 만들어 친구를 초대하거나 봇과 연습해 보세요.</p>
-          <button class="btn primary" id="emptyCreate">방 만들기</button>
+          <h3>참여 중인 방이 없습니다</h3>
+          <p class="muted">방을 만들어 친구에게 초대 코드를 보내거나, 친구에게 받은 코드로 참가하세요.</p>
+          <div class="empty-actions">
+            <button class="btn primary" id="emptyCreate">방 만들기</button>
+            <button class="btn" id="emptyJoin">코드로 참가</button>
+          </div>
         </div>`;
       $('#emptyCreate').onclick = showCreate;
+      $('#emptyJoin').onclick = showJoin;
       return;
     }
     const fanColors = ['red', 'orange', 'green', 'blue', 'black'];
@@ -451,7 +385,6 @@ import { createNet, checkServer } from './net.js';
         return `<div style="transform:rotate(${rot}deg) translateY(${Math.abs(i - 2) * 6}px)">${tileHTML(T(n, fanColors[(seed + i) % 5]), 'lg')}</div>`;
       }).join('');
       const full = r.members.length >= r.maxPlayers;
-      const canJoin = r.status !== 'playing' && !full;
       const statusChip = r.status === 'playing' ? '<span class="chip live">● LIVE</span>'
         : r.status === 'finished' ? '<span class="chip">종료</span>'
           : `<span class="chip">대기 중 ${r.members.length}/${r.maxPlayers}</span>`;
@@ -467,8 +400,8 @@ import { createNet, checkServer } from './net.js';
             <span class="code-tag">#${esc(r.code)}</span>
           </div>
           <div class="post-actions">
-            <button class="btn ${canJoin ? 'primary' : ''} sm" data-join="${esc(r.code)}" ${canJoin ? '' : 'disabled'}>${canJoin ? '참가하기' : (full ? '정원 마감' : '진행 중')}</button>
-            <button class="icon-btn" data-share="${esc(r.code)}" aria-label="초대 링크 복사"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+            <button class="btn primary sm" data-open-room>방으로 돌아가기</button>
+            ${state.room?.practice || full ? '' : `<button class="icon-btn" data-share="${esc(r.code)}" aria-label="초대 링크 복사"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>`}
             <span class="spacer"></span>
             <span class="muted">최대 ${r.maxPlayers}인</span>
           </div>
@@ -478,7 +411,7 @@ import { createNet, checkServer } from './net.js';
           </div>
         </article>`;
     }).join('');
-    $$('[data-join]', feed).forEach((b) => (b.onclick = () => joinRoom(b.dataset.join)));
+    $$('[data-open-room]', feed).forEach((b) => (b.onclick = () => go('game')));
     $$('[data-share]', feed).forEach((b) => (b.onclick = () => copyInvite(b.dataset.share)));
   }
 
@@ -546,6 +479,7 @@ import { createNet, checkServer } from './net.js';
     if (!r) return;
     $('#roomName').textContent = r.name;
     $('#roomCode').textContent = r.code;
+    $('#copyCode').hidden = !!r.practice;
     $('#roomMeta').textContent = `${r.members.length}/${r.maxPlayers}명 · 방장 ${r.host}`;
     const g = r.game;
     $('#waiting').hidden = !!g;
@@ -589,8 +523,11 @@ import { createNet, checkServer } from './net.js';
   $('#startGame').onclick = () => emit('start');
   $('#copyCode').onclick = () => copyInvite(state.room.code);
   $('#leaveRoom').onclick = async () => {
-    const g = state.room?.game;
-    if (g && g.phase === 'playing' && !confirm('게임을 떠나면 봇이 대신 플레이합니다. 나가시겠습니까?')) return;
+    const r = state.room;
+    const g = r?.game;
+    const others = r ? r.memberList.filter((m) => !m.isBot && m.id !== r.you).length : 0;
+    if (r?.hosting && others && !confirm('방장이 나가면 방이 닫히고, 다른 참가자들도 모두 나가게 됩니다. 나가시겠습니까?')) return;
+    if (!r?.hosting && g && g.phase === 'playing' && !confirm('게임을 떠나면 봇이 대신 플레이합니다. 나가시겠습니까?')) return;
     await emit('leave');
     state.room = null;
     state.shownRoundResult = null;

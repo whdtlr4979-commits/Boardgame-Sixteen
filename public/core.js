@@ -1,8 +1,8 @@
 /**
  * 식스틴 온라인 — 방/게임 액션 처리.
  *
- * DB 접근은 `db` 어댑터로 분리되어 있어 Edge Function(Supabase)과
- * 테스트(메모리 DB)에서 같은 코드를 쓴다. 어댑터 인터페이스:
+ * 저장소 접근은 `db` 어댑터로 분리되어 있다. 방장 브라우저(host.js)와 테스트 모두
+ * 메모리 DB(memory-db.js)를 쓴다. 어댑터 인터페이스:
  *
  *   getRoom(code)                         → room | null
  *   findRoomByMember(field, userId)       → room | null   (field: 'userId' | 'formerUserId')
